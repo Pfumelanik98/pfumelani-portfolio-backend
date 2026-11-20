@@ -37,6 +37,21 @@ For initial production admin setup, add these environment variables in the Rende
 
 To explicitly reset an existing superuser password on Render Free, also set `DJANGO_BOOTSTRAP_SUPERUSER_RESET_EXISTING=true`. Keep the reset flag and all four bootstrap variables only for this one deployment. After the deployment succeeds, remove all five variables from the Render service environment and trigger another deploy. The build command then makes no account changes. The reset option refuses to change an existing account unless it is already a superuser. Never put the password in the Blueprint, repository, or chat.
 
+## Cloud Run deployment
+The included `Dockerfile` builds the Django API image, collects static files, and starts Gunicorn on Cloud Run's injected `PORT`. To deploy from the repository root, install and authenticate the Google Cloud CLI, select a project and region, then run:
+```bash
+gcloud run deploy pfumelani-portfolio-backend --source . --region REGION --allow-unauthenticated
+```
+
+Configure these variables and secrets on the Cloud Run service:
+- `DEBUG=False` and a strong `SECRET_KEY` (prefer Secret Manager).
+- `ALLOWED_HOSTS` set to the exact Cloud Run service hostname, without `https://`.
+- `DATABASE_URL` for a production PostgreSQL database, such as Cloud SQL for PostgreSQL. Configure the Cloud SQL connection and service-account permissions as required by your connection method.
+- `CORS_ALLOWED_ORIGINS` set to the exact frontend origin, including `https://`.
+- `USE_S3_MEDIA=True` and the S3-compatible storage credentials if the API will accept uploads. Cloud Run's local filesystem is ephemeral; do not rely on it for uploaded media or SQLite data.
+
+After the first deploy, get the service hostname with `gcloud run services describe pfumelani-portfolio-backend --region REGION --format="value(status.url)"`, set its hostname in `ALLOWED_HOSTS`, and update the service. Run database migrations once as a Cloud Run Job using the same image and database connectivity/secrets as the service; do not run migrations independently in each web instance. Create the production admin and content in the production database after migrations. The local SQLite database and its records are not deployed.
+
 ## API v1
 Opening the backend root (`/`) redirects to the browsable API index at `/api/v1/`.
 
